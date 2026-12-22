@@ -1,0 +1,11 @@
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# ahbulocal state
+*.log
