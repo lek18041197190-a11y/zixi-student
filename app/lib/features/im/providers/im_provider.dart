@@ -196,7 +196,13 @@ class ImNotifier extends Notifier<ImState> {
         for (final it in items)
           prev.containsKey(it.id)
               ? prev[it.id]!.copyWith(item: it)
-              : ImConversation(item: it),
+              // 新拉取的会话：用服务端 last_msg/unread_count 初始化
+              // 预览与未读（WS 仅在在线期间增量推送，冷启动靠它）
+              : ImConversation(
+                  item: it,
+                  unreadCount: it.unreadCount ?? 0,
+                  lastMessage: it.serverLastPreview,
+                ),
       ]..sort(_compareNewest);
       state = ImState(list: merged);
     } catch (_) {

@@ -448,12 +448,22 @@ class ConversationItem {
   final int? memberCount;
   final String? lastMessageAt;
 
+  /// 服务端 last_msg 速览（GET /conversations 返回：
+  /// {content,sender_name,created_at,type,file_name,revoked}），
+  /// 用于会话列表初始预览与未读数（WS 只在在线期间增量推送）
+  final Map<String, dynamic>? lastMsg;
+
+  /// 服务端未读数（unread_count）
+  final int? unreadCount;
+
   ConversationItem({
     required this.id,
     this.name,
     this.type,
     this.memberCount,
     this.lastMessageAt,
+    this.lastMsg,
+    this.unreadCount,
   });
 
   factory ConversationItem.fromJson(Map<String, dynamic> j) =>
@@ -463,7 +473,27 @@ class ConversationItem {
         type: (j['type'] as num?)?.toInt(),
         memberCount: (j['member_count'] as num?)?.toInt(),
         lastMessageAt: j['last_message_at'] as String?,
+        lastMsg: j['last_msg'] as Map<String, dynamic>?,
+        unreadCount: (j['unread_count'] as num?)?.toInt(),
       );
+
+  /// 服务端 last_msg → 列表预览用 ChatMessage（id=0 仅预览，
+  /// 不进聊天页消息列表；revoked 显示撤回文案）
+  ChatMessage? get serverLastPreview {
+    final lm = lastMsg;
+    if (lm == null) return null;
+    final revoked = lm['revoked'] == true;
+    return ChatMessage(
+      id: 0,
+      conversationId: id,
+      senderId: 0,
+      senderName: lm['sender_name'] as String?,
+      content: revoked ? '消息已撤回' : lm['content'] as String? ?? '',
+      type: (lm['type'] as num?)?.toInt() ?? 1,
+      fileName: lm['file_name'] as String?,
+      createdAt: lm['created_at'] as String? ?? '',
+    );
+  }
 }
 
 Future<List<ConversationItem>> listConversations(Dio dio) async {
@@ -474,13 +504,16 @@ Future<List<ConversationItem>> listConversations(Dio dio) async {
       .toList();
 }
 
+/// 分页响应 {list:[...],total,page,page_size}——取 list
 Future<List<ChatMessage>> listMessages(Dio dio, int conversationId,
     {int? beforeId}) async {
-  final resp = await getRequest<List<dynamic>>(
+  final resp = await getRequest<Map<String, dynamic>>(
       dio, '/conversations/$conversationId/messages',
       query: {'before_id': ?beforeId});
   if (!resp.isSuccess || resp.data == null) return [];
-  return resp.data!
+  final rawList =
+      resp.data!['list'] as List<dynamic>? ?? const <dynamic>[];
+  return rawList
       .map((e) => ChatMessage.fromJson(e as Map<String, dynamic>))
       .toList();
 }
