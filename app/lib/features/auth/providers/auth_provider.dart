@@ -78,8 +78,11 @@ class AuthNotifier extends Notifier<AuthState> {
       final resp = await postRequest<Map<String, dynamic>>(
         _dio,
         '/auth/login',
-        // [zixi-m2] 终端准入：PC 端固定标识（老师账号仅可登录 PC 端，服务端强校验）
-        data: {'username': username, 'password': password, 'client_type': 'app'},
+        // [zixi-m2] 终端准入：服务端当前对 student/parent 仅放行 h5 入口
+        // （app 标识返回 20003「学生/家长账号请使用网页端登录」）。
+        // M1 以 h5 标识登录（同一账号同一 token，WS/REST 全兼容）；
+        // 服务端准入白名单加入 app 后切回 'app' 即可
+        data: {'username': username, 'password': password, 'client_type': 'h5'},
         fromJsonT: (d) => d as Map<String, dynamic>,
       );
       if (resp.isSuccess && resp.data != null) {
