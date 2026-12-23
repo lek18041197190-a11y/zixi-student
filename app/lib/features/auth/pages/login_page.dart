@@ -183,32 +183,56 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Logo
+          // Logo + 品牌名 + 口号
           SizedBox(
             width: double.infinity,
-            child: Text(
-              '自习教师端',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppTheme.text,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            child: Text(
-              tr('auth.loginSubtitle'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppTheme.text2,
-                fontSize: 11,
-              ),
+            child: Column(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset('assets/logo.png',
+                      width: 56, height: 56, fit: BoxFit.contain),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  '云习习',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.text,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  '知行合一 · 以数明道',
+                  style: TextStyle(
+                    color: AppTheme.text2,
+                    fontSize: 11,
+                    letterSpacing: 1.5,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
+          // 机构介绍入口（登录前后均可查看）
+          SizedBox(
+            width: double.infinity,
+            child: GestureDetector(
+              onTap: () => context.push(RouteName.orgIntro),
+              child: const Text(
+                '了解行知数学 ›',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.brand,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           // 服务器地址
           _buildLoginField(
             controller: _serverHostController,

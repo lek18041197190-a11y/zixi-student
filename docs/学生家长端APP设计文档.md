@@ -55,7 +55,7 @@
 | Android applicationId / namespace | `com.zixi.student` | 与教师端 `com.bank.meeting.meeting_im_app` 区分 |
 | iOS bundle id | `com.zixi.student` | 占位；客户证书阶段按证书前缀调整 |
 | 鸿蒙 bundleName | `com.zixi.student` | AGC 创建应用时必须与此一致 |
-| 应用显示名 | 「云习习」 | 已确认（2026-12-22），安卓/鸿蒙/iOS 三端一致 |
+| 应用显示名 | 「行知数学」 | 已确认（2026-12-22），安卓/鸿蒙/iOS 三端一致 |
 | 版本线 | `1.0.0+1` 起步 | 独立于教师端 4.x 版本线 |
 
 ## 5. 总体架构
@@ -342,7 +342,7 @@ LiveKit 内核复用（教师端已真机验证）：房间连接引擎、远端
 
 - **独立新仓库**，不在自习库建分支。理由：① 全 ASCII 是硬要求，`D:\自习` 本身是中文路径，仓库必须落在 `D:\zixi-student`，届时必然是独立工作区；② 学生端 1.x 独立版本线与教师端 4.x 迭代节奏完全不同，合库分支会长期互相牵制（广东库 meetling 也是同样选择：独立库独立演进）；③ Codemagic（iOS 探底）按仓库绑定工作流，独立库配置干净；④ 双依赖集挂载/还原机制要求仓库以 Flutter 工程为主体，合库易误操作教师端工作区
 - Android applicationId / 鸿蒙 bundleName / iOS bundle id：`com.zixi.student`
-- 应用显示名：**云习习**
+- 应用显示名：**行知数学**
 
 遗留事项（按默认执行，可随时调整）：
 

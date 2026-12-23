@@ -23,6 +23,17 @@ class PermissionGuide {
   // v2：新增悬浮窗权限项，老版本标记过的用户升级后重新引导一次
   static const _prefKey = 'permission_guide_done_v2';
 
+  /// 自习室进房按需申请麦克风+摄像头（返回 (micGranted, camGranted)）。
+  /// 必须由用户手势触发调用（进房权限引导卡按钮内），
+  /// 一次请求链覆盖两项权限，减少反复弹框
+  static Future<(bool, bool)> requestMicAndCamera() async {
+    // 桌面端（Windows 开发调试）无运行时权限链，直接视为已授权
+    if (!Platform.isAndroid && !Platform.isIOS) return (true, true);
+    final mic = await Permission.microphone.request();
+    final cam = await Permission.camera.request();
+    return (mic.isGranted, cam.isGranted);
+  }
+
   /// 入口：需要时弹出引导（Android/iOS 且首次）
   static Future<void> showIfNeeded(BuildContext context) async {
     if (!Platform.isAndroid && !Platform.isIOS) return;

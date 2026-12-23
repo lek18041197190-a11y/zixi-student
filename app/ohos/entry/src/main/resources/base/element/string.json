@@ -10,15 +10,15 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "云习习"
+      "value": "行知数学"
     },
     {
       "name": "perm_mic_reason",
-      "value": "云习习需要在自习室与一对一辅导中使用麦克风"
+      "value": "行知数学需要在自习室与一对一辅导中使用麦克风"
     },
     {
       "name": "perm_cam_reason",
-      "value": "云习习需要在自习室与一对一辅导中使用摄像头"
+      "value": "行知数学需要在自习室与一对一辅导中使用摄像头"
     }
   ]
 }

@@ -13,6 +13,7 @@ import '../../../core/network/api_response.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/ws_client.dart';
 import '../../../core/notification/notification_service.dart';
+import '../../../core/push/push_service.dart';
 import '../../../core/window/window_geometry.dart';
 import '../../../core/storage/server_config.dart';
 import '../../../core/storage/token_storage.dart';
@@ -63,6 +64,7 @@ class AuthNotifier extends Notifier<AuthState> {
     if (_tokenStorage.isLoggedIn) {
       _loadProfile();
       _wsClient.connect();
+      _registerWsNotify();
     }
     return AuthState();
   }
@@ -91,6 +93,9 @@ class AuthNotifier extends Notifier<AuthState> {
         await _applyAccountLanguage(result.user?.language);
         // 登录成功后连接 WebSocket
         _wsClient.connect();
+        _registerWsNotify();
+        // L2 预留：上报推送 token（M1 无厂商 SDK，内部静默跳过）
+        unawaited(PushService.instance.register(_dio));
         // 登录（前台）即启动常驻保活服务：前台启动前台服务必成功，
         // 之后切后台只需补持 WakeLock（见 NotificationService.appPaused）
         unawaited(NotificationService.instance.startKeepAlive());
@@ -159,6 +164,18 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  bool _wsNotifyRegistered = false;
+
+  /// 注册站内通知 WS 监听（zixi.notify → L1 本地通知，幂等）。
+  /// app 在后台时 NotificationService 弹本地通知；前台由通知中心页消费。
+  void _registerWsNotify() {
+    if (_wsNotifyRegistered) return;
+    _wsNotifyRegistered = true;
+    _wsClient.on('zixi.notify', (data) {
+      unawaited(NotificationService.instance.onZixiNotify(data));
+    });
+  }
+
   /// 会话失效（token 被服务器拒绝）：清理本地登录态并回登录页
   ///
   /// 保持登录态设计的闭环：启动时校验，失效即登出。
@@ -175,6 +192,8 @@ class AuthNotifier extends Notifier<AuthState> {
 
   /// 登出
   Future<void> logout() async {
+    // 注销推送 token（L2 预留；M1 内部静默跳过）
+    unawaited(PushService.instance.unregister(_dio));
     // 先关闭 WebSocket
     await _wsClient.close();
     try {

@@ -1,5 +1,5 @@
 name: zixi_student_app
-description: 云习习 - 自习室学生/家长端（Android/HarmonyOS/iOS）
+description: 行知数学 - 自习室学生/家长端（Android/HarmonyOS/iOS）
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -85,3 +85,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/i18n/
+    - assets/logo.png

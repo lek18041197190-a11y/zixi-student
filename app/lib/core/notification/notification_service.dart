@@ -11,8 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ohos_notification_channel.dart';
 import '../i18n/i18n_core.dart';
+import '../router/app_router.dart';
 import '../tray/tray_service.dart';
 import '../../features/im/models/conversation_model.dart';
+import '../../features/im/pages/chat_page.dart';
+import '../../features/mine/pages/notification_center_page.dart';
 
 /// 本地通知服务 — 内网环境无第三方推送通道的替代方案
 ///
@@ -31,9 +34,8 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   AudioPlayer? _soundPlayer;
 
-  /// Android 前台服务通道（未注册 handler 时静默失败）
-  static const _keepAlive =
-      OptionalMethodChannel('com.bank.meeting.meeting_im_app/keepalive');
+  /// Android 前台服务通道（须与 android MainActivity.kt 的 CHANNEL 常量一致）
+  static const _keepAlive = MethodChannel('com.zixi.student/keepalive');
 
   /// 当前打开的聊天会话 ID（ChatPage 进入/退出时设置）
   /// 前台时该会话的新消息不弹通知（正在看着聊天页）
@@ -106,8 +108,8 @@ class NotificationService {
           AndroidInitializationSettings('@mipmap/ic_launcher');
       // Windows toast：未打包应用需提供 appName/AUMID/GUID
       const windowsInit = WindowsInitializationSettings(
-        appName: '乐议',
-        appUserModelId: 'com.bank.meeting.meeting_im_app',
+        appName: '云习习',
+        appUserModelId: 'com.zixi.student',
         guid: 'a3f2b8c4-5d6e-4f7a-8b9c-1d2e3f4a5b6c',
       );
       // iOS：横幅/声音/角标基础项不随初始化请求；
@@ -545,30 +547,111 @@ class NotificationService {
     }
   }
 
-  /// 通知点击 → 跳转对应聊天页
+  /// 通知点击 → 跳转对应页面
   ///
-  /// M1 接入：学生端聊天页（ChatPage）就绪后在此按 convId 装配
-  /// ConversationModel（conversationLookup 优先）并 push 跳转；
-  /// M0 骨架期仅做去重登记，避免引入未就绪的页面依赖。
+  /// payload 三类：'convId|title' → 聊天页；'zixinotify|id' → 通知中心；
+  /// 'call|' → 来电拉起应用（通话页已由控制器压栈）
   Future<void> _onNotificationTap(NotificationResponse response) async {
     final payload = response.payload;
     if (payload == null || payload.isEmpty) return;
+
+    // 站内通知 → 通知中心页
+    if (payload.startsWith('zixinotify|')) {
+      _pushDeduped(RouteName.notifications,
+          () => const NotificationCenterPage());
+      return;
+    }
+    // 来电通知 → 拉起应用（通话页已压栈）
+    if (payload == 'call|') {
+      await bringToFront();
+      return;
+    }
+
+    // 消息通知 → 聊天页（peerId 由 ChatPage 从消息历史推断）
     final parts = payload.split('|');
     final convId = int.tryParse(parts[0]);
     if (convId == null) return;
+    final title = parts.length > 1 ? parts[1] : '';
+    final model = conversationLookup?.call(convId);
+    final isGroup = model != null && (model.type == 2 || model.type == 3);
+    _pushDeduped(
+      convId,
+      () => ChatPage(
+        conversationId: convId,
+        peerId: 0,
+        peerName: title,
+        isGroup: isGroup,
+      ),
+    );
+  }
 
+  /// 短时间去重后压栈：避免连点通知重复 push 同一页面
+  void _pushDeduped(Object routeKey, Widget Function() builder) {
     final nav = navigatorKey?.currentState;
     if (nav == null) return;
-    // 短时间去重：避免连点通知重复压栈
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastPushAt < 800 && convId == _lastPushConvId) return;
+    if (now - _lastPushAt < 800 && routeKey == _lastPushKey) return;
     _lastPushAt = now;
-    _lastPushConvId = convId;
-    // M1 在此跳转：nav.push(MaterialPageRoute(builder: (_) => ChatPage(...)));
+    _lastPushKey = routeKey;
+    nav.push(MaterialPageRoute(builder: (_) => builder()));
   }
 
   int _lastPushAt = 0;
-  int _lastPushConvId = 0;
+  Object? _lastPushKey;
+
+  // ============ 站内通知（zixi.notify → L1 本地通知） ============
+
+  /// 站内通知固定通知 ID 段（避开消息通知 1000000+/来电 999900/toast 999800）
+  static const int _zixiNotifyBaseId = 999000;
+
+  /// WS zixi.notify 事件处理：{item: {id,type,title,content,is_read,created_at}}
+  /// app 在后台时弹本地通知（L1：应用内 WS + 本地通知，见设计文档 §10.1）；
+  /// 前台时通知中心页自行消费（未读红点），不弹横幅
+  Future<void> onZixiNotify(Map<String, dynamic> data) async {
+    if (!_initialized) return;
+    final item = data['item'];
+    if (item is! Map) return;
+    final title = item['title'] as String? ?? '';
+    final content = item['content'] as String? ?? '';
+    final id = (item['id'] as num?)?.toInt() ?? 0;
+    if (title.isEmpty && content.isEmpty) return;
+    // 仅后台弹（前台由通知中心页实时展示）
+    if (!isAppInBackground) return;
+    try {
+      if (Platform.isAndroid) {
+        await _plugin.show(
+          _zixiNotifyBaseId + (id % 900),
+          title,
+          content,
+          NotificationDetails(
+            android: AndroidNotificationDetails(
+              _chSv,
+              tr('notify.newMessage'),
+              importance: Importance.max,
+              priority: Priority.high,
+            ),
+          ),
+          payload: 'zixinotify|$id',
+        );
+      } else if (Platform.operatingSystem == 'ohos') {
+        await OhosNotificationChannel.instance.show(
+          _zixiNotifyBaseId + (id % 900),
+          title,
+          content,
+          platformSpecifics: OhosNotificationChannel.details(
+            slotType: 1,
+            slotDesc: tr('notify.newMessage'),
+            importance: 4,
+            playSound: true,
+            enableVibration: true,
+          ),
+          payload: 'zixinotify|$id',
+        );
+      }
+    } catch (e) {
+      debugPrint('[Notify] 站内通知发送失败: $e');
+    }
+  }
 
   // ============ 生命周期（main.dart 的 WidgetsBindingObserver 调用） ============
 

@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 服务器地址配置（运行时可变，持久化到 SharedPreferences）
 ///
-/// 学生端与教师端（乐议）的差异：
+/// 学生端与教师端（行知数学）的差异：
 /// - 服务器固定为 zixi.lk36524.com（学生端免填地址，登录页不展示 host 输入框）
 /// - LiveKit 走 nginx 同域 /rtc 反代（wss 443），不再直连 7880
 /// - 无 H5 免安装参会链接（教师端特性，学生端不需要）

@@ -121,7 +121,7 @@ class _ZixiStudentAppState extends ConsumerState<ZixiStudentApp>
     ref.watch(authProvider);
     // 强制浅色主题：不跟随系统深色模式，避免背景变黑（教师端同款）
     return MaterialApp.router(
-      title: '云习习',
+      title: '行知数学',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,
