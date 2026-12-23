@@ -1,0 +1,88 @@
+# 鸿蒙（ohos）构建专用依赖覆盖 —— 不要改名为 pubspec_overrides.yaml 直接留在工作区！
+#
+# 用法：scripts/build.bat ohos 会把本文件临时复制为 pubspec_overrides.yaml
+# （pub 原生支持该覆盖文件），用 C:\dev\flutter_ohos 执行 pub get / build hap，
+# 构建完成后脚本自动删除 pubspec_overrides.yaml 并还原 pubspec.lock。
+# 安卓/iOS/Windows 构建必须保证该文件未挂载（标准 hosted 依赖）。
+#
+# 背景：广东库 4.0.17+92 事故 —— ohos override 写死在 pubspec.yaml 导致
+# 安卓 APK 缺 MainActivity 点图标即退、PC livekit SDK 降级 ICE 建连失败。
+# 本仓库从 M0 起就执行「构建时临时挂载」纪律，见 scripts/build.bat 双守卫。
+#
+# 插件来源：CPF-Flutter 仓（gitcode），git + TAG/分支锁定，ref 集合在
+# 广东库/鹤壁项目实测可用（2026-12-13/2026-12 实证）。
+# 严禁混搭不同 ref：flutter_webrtc fork 的预编译 libohos_webrtc.so 必须与
+# d.ts/ets 接口配套（hotfix.1 的 so 未导出 PeerConnectionFactory，
+# 真机 createPeerConnection 必失败 → WebRTC 全挂）。
+# 勿回退 livekit br_v2.6.0_ohos（2.1.0，API 与标准版不一致）。
+
+dependency_overrides:
+  livekit_client:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_livekit_client.git
+      # br_3.41_dev（2.13.0 基线）为 flutter_ohos 3.41 准备，与本机
+      # C:\dev\flutter_ohos 3.41.9 匹配；API 与 hosted 2.12/2.13 对齐，
+      # 业务代码一份双端编译
+      ref: br_3.41_dev
+  flutter_webrtc:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_webrtc.git
+      # br_3.41_dev：与 livekit br_3.41_dev 配套（webrtc_interface 1.6）
+      ref: br_3.41_dev
+  # livekit fork br_3.41_dev 声明 dart_webrtc ^1.8.0，鸿蒙 webrtc fork
+  # 声明 dart_webrtc 1.2.0，二者冲突。dart_webrtc 仅被 livekit 的 web
+  # 实现（*_web.dart，条件导入）引用，ohos 目标不参与编译，固定 1.2.0
+  dart_webrtc: 1.2.0
+  audioplayers:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_audioplayers.git
+      ref: 6.1.0-ohos-1.0.0-beta.1
+      path: packages/audioplayers
+  # audioplayers 内部对 audioplayers_ohos 的 git ref 指向不存在的分支，
+  # 必须显式 override 指向同一 TAG
+  audioplayers_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_audioplayers.git
+      ref: 6.1.0-ohos-1.0.0-beta.1
+      path: packages/audioplayers_ohos
+  flutter_local_notifications:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_local_notifications.git
+      ref: 19.5.0-ohos-1.0.0
+      path: flutter_local_notifications
+  permission_handler:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_permission_handler.git
+      ref: 11.3.1-ohos-1.0.0-beta.1
+      path: permission_handler
+  sqflite:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_sqflite.git
+      ref: 2.4.2-ohos-1.0.1
+      path: sqflite
+  shared_preferences:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: shared_preferences-v2.5.5-ohos-1.0.0
+      path: packages/shared_preferences/shared_preferences
+  path_provider:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: br_path_provider-v2.1.5_ohos
+      path: packages/path_provider/path_provider
+  image_picker:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_packages.git
+      ref: image_picker-v1.2.3-ohos-1.0.0
+      path: packages/image_picker/image_picker
+  # OH 适配实际为 4.2.0（flutter_plus_plugins master；仓内分支名 8.3.0 名不符实）
+  package_info_plus:
+    git:
+      url: https://gitcode.com/CPF-Flutter/flutter_plus_plugins.git
+      path: packages/package_info_plus/package_info_plus
+
+  # 与广东库清单的差异（学生端裁剪所致）：
+  # - 无 media_kit/media_kit_video/media_kit_libs_ohos_video（学生端无 HLS 回放）
+  # - file_picker_ohos / flutter_app_badger 已在主 pubspec 直接用 fork，无需 override
+  # - open_file 不 override：鸿蒙适配版 pubspec 未声明 ohos 平台，无接线收益；
+  #   调用点有 Platform.isAndroid 守卫，ohos 上不会触达

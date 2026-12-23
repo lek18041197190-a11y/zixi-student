@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "module description"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "description"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "云习习"
+    },
+    {
+      "name": "perm_mic_reason",
+      "value": "云习习需要在自习室与一对一辅导中使用麦克风"
+    },
+    {
+      "name": "perm_cam_reason",
+      "value": "云习习需要在自习室与一对一辅导中使用摄像头"
+    }
+  ]
+}

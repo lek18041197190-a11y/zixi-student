@@ -1,0 +1,67 @@
+# iOS 编译探底工作流（无签名）
+#
+# 目的：验证 pubspec.yaml 全部依赖（全部 pub.dev 上游包，无 gitcode fork）
+# 在 iOS 侧能否通过 pub get + pod install + Xcode 编译。
+# 不签名、不出 ipa，只跑编译。探底通过后，再在本文件追加签名/打包/
+# 上传 TestFlight 的正式工作流（等客户证书到位后配置）。
+#
+# 来源：乐议广东库（lek18041197190-a11y/meetling）codemagic.yaml 原样移植，
+# app 路径同款（app/ 下的 Flutter 工程）。学生端与广东库一样用标准
+# Flutter（无 OHOS fork 依赖），不需要安装鸿蒙定制 SDK。
+#
+# 使用前提：仓库已推 GitHub（lek18041197190-a11y/zixi-student），
+# 在 codemagic.io 关联仓库后选择 ios-probe 工作流触发。
+workflows:
+  ios-probe:
+    name: iOS 编译探底（无签名）
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    # 跨构建缓存 pub 依赖，避免每次新虚拟机全量重新下载
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+    environment:
+      # 标准上游包 + pubspec.lock 锁定，上游 Flutter 即可（本地同款 3.44.x）
+      flutter: stable
+    scripts:
+      - name: 依赖解析（最多 3 次重试）
+        script: |
+          cd app
+          ok=0
+          for i in 1 2 3; do
+            if flutter pub get; then
+              echo "pub get 第 $i 次成功"
+              ok=1
+              break
+            fi
+            echo "pub get 第 $i 次失败，20 秒后重试..."
+            sleep 20
+          done
+          [ "$ok" = "1" ] || { echo "pub get 三次均失败"; exit 1; }
+      - name: iOS 编译探底（具体设备 destination，绕开 Xcode 27 泛型 destination 解析缺陷）
+        script: |
+          # 背景：flutter build ios --simulator 自动传 generic/platform=iOS
+          # Simulator 泛型 destination，Xcode 27 上会解析成 placeholder 设备报
+          # "missing operatingSystemVersion" 退出码 255（参考 GitHub
+          # rothgar/rabble.radio#316）；用具体设备 destination 即可正常构建。
+          # 故改为 --config-only 生成配置后直接调 xcodebuild。
+          echo "===== 可用模拟器设备 ====="
+          xcrun simctl list devices available || true
+          cd app
+          flutter precache --ios
+          flutter build ios --simulator --config-only
+          cd ios
+          DEV=$(xcrun simctl list devices available | grep -m1 -E "iPhone.*Booted|iPhone.*\(" | sed -E 's/.*\(([A-F0-9a-f-]{36})\).*/\1/')
+          echo "使用模拟器设备 UDID: $DEV"
+          set -o pipefail
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner \
+            -configuration Debug -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,id=$DEV" \
+            COMPILER_INDEX_STORE_ENABLE=NO build 2>&1 | tee /tmp/ios_build.log
+          st=$?
+          echo ""
+          echo "===== 日志末尾120行（真实失败点应在其间） ====="
+          tail -n 120 /tmp/ios_build.log || true
+          exit $st
+    artifacts:
+      - app/build/ios/iphonesimulator/*.app

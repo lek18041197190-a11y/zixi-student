@@ -1,0 +1,16 @@
+name: permission_handler_windows
+description: Local stub implementation of permission_handler_windows to avoid
+  CppWinRT/nuget dependency on Windows desktop. The app does not use runtime
+  permission requests on desktop platforms (Windows/macOS/Linux), so an empty
+  platform implementation is sufficient.
+publish_to: 'none'
+version: 0.0.1
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: '>=3.0.0'
+
+flutter:
+  plugin:
+    platforms:
+      windows:
+        pluginClass: PermissionHandlerWindowsPlugin

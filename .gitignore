@@ -7,5 +7,5 @@ Thumbs.db
 *.iml
 .vscode/
 
-# ahbulocal state
+# local state
 *.log

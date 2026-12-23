@@ -1,0 +1,87 @@
+name: zixi_student_app
+description: 云习习 - 自习室学生/家长端（Android/HarmonyOS/iOS）
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  # 双 SDK 兼容：标准 Flutter 3.44.9（Dart 3.12.2）与 flutter_ohos 3.41.9（Dart 3.11.5）
+  sdk: '>=3.11.0 <4.0.0'
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # 状态管理/路由（与教师端同栈）
+  flutter_riverpod: ^3.0.0
+  go_router: ^17.0.0
+
+  # 网络
+  dio: ^5.3.0
+  web_socket_channel: ^3.0.0
+
+  # 本地存储（登录态 + IM 消息缓存；Windows 开发调试走 sqflite_common_ffi）
+  shared_preferences: ^2.3.0
+  sqflite: ^2.3.0
+  sqflite_common_ffi: ^2.3.0
+  sqlite3_flutter_libs: ^0.5.24 # Windows 端随包打包 sqlite3.dll（FFI 运行时必需）
+
+  # 音视频 —— 精确锁版（与教师端 4.0.30 基线一致）；
+  # 鸿蒙构建由 pubspec_overrides_ohos.yaml 的 br_3.41_dev fork 等价替换（API 对齐）
+  livekit_client: 2.12.0
+  flutter_webrtc: 1.6.0
+  permission_handler: ^11.3.0    # 运行时权限请求（麦克风/摄像头）
+
+  # 工具/UI
+  cached_network_image: ^3.3.0   # 头像/图片缓存
+  image_picker: ^1.0.4           # 聊天发图片
+  # 文件选择：OH 适配包改名 file_picker_ohos（pub.dev 版无 ohos 实现，
+  # 鸿蒙端运行时抛 MissingPluginException；fork 保留全部原平台实现）
+  file_picker_ohos:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_file_picker.git
+      ref: 10.3.8-ohos-1.0.0
+
+  # 应用内升级（Android APK 分发链路）
+  package_info_plus: '>=4.2.0 <9.0.2'
+  path_provider: ^2.1.3
+  open_file: ^3.5.10             # Android 调起 APK 安装（调用点有 Platform.isAndroid 守卫）
+
+  # 应用图标角标（Android/iOS/ohos 三端统一，CPF-Flutter fork 保留原平台实现）
+  flutter_app_badger:
+    git:
+      url: https://gitcode.com/CPF-Flutter/fluttertpc_flutter_app_badger.git
+      ref: 1.5.0-ohos-1.0.0
+
+  # 本地通知（L1 推送层）+ 提示音
+  flutter_local_notifications: ^19.1.6
+  audioplayers: 6.1.0
+
+  cupertino_icons: ^1.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+dependency_overrides:
+  # path_provider_android 2.3.1 引入 jni_flutter（Android-only 生成代码），
+  # 其 generated_plugin.dart 在 Windows AOT 编译报 'JObject' isn't a type
+  # （教师端教训），固定回 2.2.15
+  path_provider_android: 2.2.15
+  # sqlite3 3.x 自带 native assets hook（构建期联网下载预编译库，不稳定），
+  # 固定无 hook 组合（教师端同款）
+  sqflite_common_ffi: 2.3.6
+  sqlite3: 2.8.0
+  # Windows 桌面端使用本地桩实现，避免 permission_handler_windows
+  # 依赖 nuget + CppWinRT 导致构建失败。Windows 仅开发调试用，
+  # 桌面端不需要运行时权限请求
+  permission_handler_windows:
+    path: plugins/permission_handler_windows_stub
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/i18n/

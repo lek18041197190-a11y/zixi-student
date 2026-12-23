@@ -1,0 +1,62 @@
+# iOS Podfile（显式入库，移植自广东库已验证版本）
+#
+# 显式声明 platform 15.0，并在 post_install 中把所有 pod 的
+# deployment target 统一抬到 15.0：老 pod 的低 deployment target
+# （9.0/12.0/13.0）在新 Xcode（最低支持 iOS 15.0）上触发
+# Target Integrity 硬错误，非警告。
+
+# Uncomment this line to define a global platform for your project
+platform :ios, '15.0'
+
+# CocoaPods analytics sends network stats synchronously affecting flutter build latency.
+ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+
+project 'Runner', {
+  'Debug' => :debug,
+  'Profile' => :release,
+  'Release' => :release,
+}
+
+def flutter_root
+  generated_xcode_build_settings_path = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
+  unless File.exist?(generated_xcode_build_settings_path)
+    raise "#{generated_xcode_build_settings_path} must exist. If you're running pod install manually, make sure flutter pub get is executed first in a Flutter directory."
+  end
+
+  parsed_lines = File.read(generated_xcode_build_settings_path).split("\n")
+  pod_root = parsed_lines.map { |line| line.strip }.detect { |line| line.start_with?('FLUTTER_ROOT=') }
+  pod_root&.split('=', 2)&.last
+end
+
+require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+
+flutter_ios_podfile_setup
+
+target 'Runner' do
+  use_frameworks!
+  use_modular_headers!
+
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+
+  target 'RunnerTests' do
+    inherit! :search_paths
+  end
+end
+
+post_install do |installer|
+  # 统一抬升 deployment target：低于 15.0 的老 pod 声明为硬错误
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      dt = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      next if dt.nil?
+      if Gem::Version.new(dt) < Gem::Version.new('15.0')
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+    end
+  end
+  installer.pods_project.save
+
+  installer.pods_project.targets.each do |target|
+    flutter_additional_ios_build_settings(target)
+  end
+end
